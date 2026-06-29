@@ -1,3 +1,51 @@
-node_modules/
+# =========================
+# Python cache files
+# =========================
 __pycache__/
-.env
+*.pyc
+*.pyo
+*.pyd
+
+# =========================
+# Virtual environment
+# =========================
+venv/
+env/
+ENV/
+.venv/
+
+# =========================
+# Flask / environment
+# =========================
+instance/
+*.env
+
+# =========================
+# VS Code settings
+# =========================
+.vscode/
+
+# =========================
+# OS files
+# =========================
+.DS_Store
+Thumbs.db
+
+# =========================
+# Logs
+# =========================
+*.log
+
+# =========================
+# Uploads / temporary files
+# (important for your PDF app)
+# =========================
+uploads/
+temp/
+notes_storage/
+
+# =========================
+# Ollama / AI cache (if any local models)
+# =========================
+ollama_models/
+backend/uploads/
