@@ -255,7 +255,7 @@ WRONG FORMAT - DO NOT DO THIS:
 │       └── Point 2  <-- NO THIRD LEVEL
 
 NOTES:
-{notes_storage[:6000]}
+{notes_storage[:3000]}
 """
             }]
         )
