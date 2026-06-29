@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CampusCopilot</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<div class="container">
+
+    <h1>🎓 CampusCopilot</h1>
+    <p>Upload Notes → Generate Summary → Quiz → Mind Map → Ask AI</p>
+
+    <!-- Upload -->
+    <div class="card">
+        <input type="file" id="pdfFile" accept=".pdf">
+        <button onclick="uploadPDF()">Upload PDF</button>
+
+        <p id="uploadStatus"></p>
+    </div>
+
+    <!-- Buttons -->
+    <div class="buttons">
+        <button onclick="generateSummary()">📚 Summary</button>
+        <button onclick="generateQuiz()">📝 Quiz</button>
+        <button onclick="generateMindmap()">🌳 Mind Map</button>
+    </div>
+
+    <!-- Summary -->
+    <div class="card">
+        <h2>📚 Study Summary</h2>
+        <div id="summary"></div>
+    </div>
+
+    <!-- Quiz -->
+<div class="card">
+    <h2>📝 Interactive Quiz</h2>
+
+    <div id="quiz-question"></div>
+    <div id="quiz-options"></div>
+
+    <p id="quiz-result"></p>
+
+    <h3 id="score"></h3> 
+    <button id="retryBtn"
+            onclick="generateQuiz()"
+            style="display:none;">
+        🔄 Retry Quiz
+    </button>
+</div>
+
+    <!-- Mindmap -->
+    <div class="card">
+        <h2>🌳 Mind Map</h2>
+        <pre id="mindmap"></pre>
+    </div>
+
+    <!-- Chat -->
+    <div class="card">
+        <h2>💬 Ask AI</h2>
+
+        <input
+            type="text"
+            id="question"
+            placeholder="Ask anything about the notes..."
+        >
+
+        <button onclick="askQuestion()">Ask</button>
+
+        <div id="answer"></div>
+    </div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script src="{{ url_for('static', filename='script.js') }}"></script>
+
+</body>
+</html>

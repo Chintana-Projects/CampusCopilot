@@ -1,294 +1,88 @@
-
-from flask import Flask, request, jsonify
-from flask_cors import CORS
+import os
+from flask import Flask, request, jsonify, render_template
 import fitz
 import ollama
+import traceback
+import json,re,random
 
-app = Flask(__name__)
-CORS(app)
+app = Flask(
+    __name__,
+    template_folder="templates",
+    static_folder="static"
+)
+
+app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 0
 
 # Store extracted notes
 notes_storage = ""
+uploaded_filename = ""
 
 
+# =====================================
+# HOME
+# =====================================
 @app.route("/")
 def home():
-    return jsonify({
-        "message": "CampusCopilot Backend Running"
-    })
+    return render_template("index.html")
 
 
 # =====================================
 # PDF UPLOAD
 # =====================================
-
 @app.route("/upload", methods=["POST"])
 def upload():
-    global notes_storage
+    global notes_storage, uploaded_filename
 
     try:
         file = request.files.get("file")
 
-        if not file:
-            return jsonify({
-                "error": "No PDF file received"
-            }), 400
+        if file is None:
+            return jsonify({"error": "No PDF selected"}), 400
 
-        file_bytes = file.read()
+        uploaded_filename = file.filename
 
-        if not file_bytes:
-            return jsonify({
-                "error": "Uploaded file is empty"
-            }), 400
+        os.makedirs("uploads", exist_ok=True)
 
-        pdf = fitz.open(stream=file_bytes, filetype="pdf")
+        filepath = os.path.join("uploads", uploaded_filename)
+        file.save(filepath)
+
+        pdf = fitz.open(filepath)
 
         text = ""
-
         for page in pdf:
             text += page.get_text()
 
         pdf.close()
 
-        if not text.strip():
-            return jsonify({
-                "error": "No readable text found in PDF. PDF may be scanned."
-            }), 400
+        if text.strip() == "":
+            return jsonify({"error": "No readable text found in PDF"}), 400
 
-        # Limit stored notes
-        notes_storage = text[:3000]
+        # IMPROVED CLEANING (important)
+        text = " ".join(text.split())
+        notes_storage = text[:12000]   # increased context size
 
         return jsonify({
             "message": "PDF uploaded successfully",
+            "filename": uploaded_filename,
             "characters": len(notes_storage)
         })
 
     except Exception as e:
-        print("UPLOAD ERROR:", e)
-
+        traceback.print_exc()
         return jsonify({
             "error": "Upload failed",
             "details": str(e)
         }), 500
 
-
 # =====================================
-# SUMMARY
+# SUMMARY (STRICT PDF ONLY)
 # =====================================
-
 @app.route("/summary", methods=["GET"])
 def summary():
     global notes_storage
 
     if not notes_storage:
-        return jsonify({
-            "error": "Please upload a PDF first"
-        }), 400
-
-    try:
-        response = ollama.chat(
-            model="llama3.2",
-            messages=[
-                {
-                    "role": "user",
-                    "content": f"""
-
-Create a clean study summary from the notes.
-
-
-Format EXACTLY in Markdown:
-
-# 📚 Study Summary
-
-## 📖 Overview
-Brief overview of the topic.
-
-## 🎯 Key Concepts
-- Concept 1
-- Concept 2
-- Concept 3
-
-## 📚 Important Definitions
-### Definition 1
-Explanation
-
-### Definition 2
-Explanation
-
-## ✅ Advantages
-- Point 1
-- Point 2
-
-## ⚠️ Disadvantages
-- Point 1
-- Point 2
-
-## 📝 Exam Tips
-- Important point
-- Frequently asked topic
-
-Keep the summary concise and student-friendly.
-"""
-                }
-            ]
-        )
-
-        return jsonify({
-            "summary": response["message"]["content"]
-        })
-
-    except Exception as e:
-        print("SUMMARY ERROR:", e)
-
-        return jsonify({
-            "error": "Summary generation failed",
-            "details": str(e)
-        }), 500
-
-
-# =====================================
-# QUIZ
-# =====================================
-
-@app.route("/quiz", methods=["GET"])
-def quiz():
-    global notes_storage
-
-    if not notes_storage:
-        return jsonify({
-            "error": "Please upload a PDF first"
-        }), 400
-
-    try:
-        response = ollama.chat(
-    model='llama3.2',
-    messages=[{
-        'role': 'user',
-        'content': f"""
-You are a quiz generator.
-
-IMPORTANT RULES:
-
-1. Return ONLY valid Markdown.
-2. Do NOT write explanations before or after the quiz.
-3. Every question must start with ###.
-4. Every option must be on a new line.
-5. Use exactly this format.
-6. Generate exactly 5 MCQs and 5 Short Questions.
-7. Never put multiple options on the same line.
-
-FORMAT:
-
-# 🧠 Quiz
-
-## 📌 MCQs
-
-### 1. Question?
-
-- A) Option A
-- B) Option B
-- C) Option C
-- D) Option D
-
-✅ **Correct Answer:** B
-
----
-
-### 2. Question?
-
-- A) Option A
-- B) Option B
-- C) Option C
-- D) Option D
-
-✅ **Correct Answer:** A
-
----
-
-### 3. Question?
-
-- A) Option A
-- B) Option B
-- C) Option C
-- D) Option D
-
-✅ **Correct Answer:** D
-
----
-
-### 4. Question?
-
-- A) Option A
-- B) Option B
-- C) Option C
-- D) Option D
-
-✅ **Correct Answer:** C
-
----
-
-### 5. Question?
-
-- A) Option A
-- B) Option B
-- C) Option C
-- D) Option D
-
-✅ **Correct Answer:** B
-
-## ✏️ Short Questions
-
-1. Question
-
-2. Question
-
-3. Question
-
-4. Question
-
-5. Question
-
-## ✅ Answer Key
-
-1. B
-
-2. A
-
-3. D
-
-4. C
-
-5. B
-
-NOTES:
-
-{notes_storage}
-"""
-    }]
-)
-
-        return jsonify({
-            "quiz": response["message"]["content"]
-        })
-
-    except Exception as e:
-        print("QUIZ ERROR:", str(e))
-
-        return jsonify({
-            "error": "Quiz generation failed",
-            "details": str(e)
-        }), 500
-# =====================================
-# CHAT
-# =====================================
-@app.route("/mindmap", methods=["GET"])
-def mindmap():
-    global notes_storage
-
-    if not notes_storage:
-        return jsonify({
-            "error": "Upload PDF first"
-        }), 400
+        return jsonify({"error": "Please upload a PDF first"}), 400
 
     try:
         response = ollama.chat(
@@ -296,124 +90,193 @@ def mindmap():
             messages=[{
                 "role": "user",
                 "content": f"""
-Convert the notes into a TEXT TREE.
+You are STRICT PDF-based AI.
 
-STRICT RULES:
+RULES (VERY IMPORTANT):
+- Use ONLY the provided notes
+- DO NOT use general knowledge
+- DO NOT invent facts
+- If not in notes, skip it
+- Return ONLY HTML
 
-1. NEVER write:
-   - mindmap
-   - root()
-   - ```mermaid
-   - Mermaid syntax
-
-2. Use ONLY these symbols:
-   ├──
-   └──
-   │
-
-3. Return ONLY the tree.
-
-4. No explanations.
-
-5. Example format:
-
-Web Technology
-├── CSS
-│   ├── Selectors
-│   ├── Font Properties
-│   └── Box Model
-└── JavaScript
-    ├── Variables
-    ├── Functions
-    └── Expressions
-
-Generate the tree from these notes:
-
+NOTES:
 {notes_storage}
+
+FORMAT:
+
+<h3>📖 Overview</h3>
+<p>Write ONLY from notes.</p>
+
+<h3>🎯 Key Concepts</h3>
+<ul>
+<li>Only real concepts from notes</li>
+</ul>
+
+<h3>📚 Important Definitions</h3>
+<p><b>Definition:</b> From notes only</p>
+
+<h3>✅ Advantages</h3>
+<ul><li>From notes only</li></ul>
+
+<h3>⚠️ Disadvantages</h3>
+<ul><li>From notes only</li></ul>
+
+<h3>📝 Exam Tips</h3>
+<ul><li>From notes only</li></ul>
 """
             }]
         )
 
-        return jsonify({
-            "mindmap": response["message"]["content"]
-        })
+        return jsonify({"summary": response["message"]["content"]})
 
     except Exception as e:
-        print("MINDMAP ERROR:", e)
-        return jsonify({
-            "error": "Mindmap generation failed",
-            "details": str(e)
-        }), 500
-@app.route("/chat", methods=["POST"])
-def chat():
+        return jsonify({"error": str(e)}), 500
+
+
+# =====================================
+# QUIZ (STRICT PDF ONLY + FIXED STRUCTURE)
+# =====================================
+@app.route("/quiz", methods=["GET"])
+def quiz():
     global notes_storage
-
-    if not notes_storage:
-        return jsonify({
-            "error": "Please upload a PDF first"
-        }), 400
-
-    data = request.get_json()
-
-    if not data:
-        return jsonify({
-            "error": "No JSON data received"
-        }), 400
-
-    question = data.get("question", "").strip()
-
-    if not question:
-        return jsonify({
-            "error": "Question is required"
-        }), 400
+    if not notes_storage or len(notes_storage.strip()) < 50:
+        return jsonify({"error": "Upload a valid PDF with text first"}), 400
 
     try:
         response = ollama.chat(
-            model='llama3.2',
-            messages=[
-                {
-                    "role": "user",
-                    "content": f"""
-You are a study assistant.
+            model="llama3.2",
+            format="json",
+            messages=[{
+                "role": "system",
+                "content": "You are a strict exam setter. You ONLY use the provided NOTES. You never use outside knowledge. If NOTES don't contain enough facts, return {\"error\":\"NOT_ENOUGH_DATA\"}."
+            },{
+                "role": "user",
+                "content": f"""
+TASK: Create ONE MCQ from NOTES using this 3-step method:
 
-Answer ONLY using the notes below.
+STEP 1: Pick one sentence from NOTES that defines a concept. Copy it as "evidence".
+STEP 2: The concept name = correct answer.
+STEP 3: Pick 3 OTHER concept names that also appear in NOTES as distractors.
 
-If the answer is not present in the notes, reply:
+RULES:
+- All 4 options must be exact phrases that exist in NOTES
+- Question = "According to the notes, [evidence sentence rewritten as question]?"
+- Do NOT add knowledge not in NOTES
+- If you cannot find 4 distinct concepts in NOTES, return {{"error":"NOT_ENOUGH_DATA"}}
 
-"I could not find that information in the uploaded notes."
+OUTPUT JSON ONLY:
+{{
+  "evidence": "exact sentence from notes",
+  "question": "According to the notes, which principle states that...?",
+  "correct_answer": "exact phrase from notes",
+  "distractors": ["exact phrase 1 from notes", "exact phrase 2 from notes", "exact phrase 3 from notes"]
+}}
 
 NOTES:
-
-{notes_storage}
-
-QUESTION:
-
-{question}
+{notes_storage[:8000]}
 """
-                }
-            ]
+            }]
         )
 
+        raw = response["message"]["content"]
+        data = json.loads(raw)
+
+        if "error" in data:
+            return jsonify({"error": "PDF has too little content for quiz"}), 400
+
+        # Build + validate
+        correct = data["correct_answer"].strip()
+        distractors = [d.strip() for d in data["distractors"]]
+        options = distractors + [correct]
+
+        # Safety checks
+        if len(set(options))!= 4:
+            return jsonify({"error": "Model generated duplicate options", "data": data}), 500
+
+        # Ensure all options actually appear in notes
+        for opt in options:
+            if opt.lower() not in notes_storage.lower():
+                return jsonify({"error": f"Option not in notes: {opt}", "data": data}), 500
+
+        random.shuffle(options)
+        answer_index = options.index(correct)
+
         return jsonify({
-            "answer": response["message"]["content"]
+            "question": data["question"],
+            "options": options,
+            "answer": answer_index,
+            "evidence": data.get("evidence", "") # optional: remove in prod
         })
 
+    except json.JSONDecodeError:
+        return jsonify({"error": "Model returned invalid JSON", "raw": raw}), 500
     except Exception as e:
-        print("CHAT ERROR:", e)
+        return jsonify({"error": str(e)}), 500
+    
+# =====================================
+# MINDMAP (STRICT PDF ONLY)
+# =====================================
+@app.route("/mindmap", methods=["GET"])
+def mindmap():
+    global notes_storage
 
-        return jsonify({
-            "error": "Chat failed",
-            "details": str(e)
-        }), 500
+    if not notes_storage:
+        return jsonify({"error": "Upload PDF first"}), 400
+
+    try:
+        response = ollama.chat(
+            model="llama3.2",
+            messages=[{
+                "role": "user",
+                "content": f"""
+Convert NOTES into an ASCII tree with STRICT rules.
+
+RULE 1: Max 3 main branches using ├── and └── 
+RULE 2: Each main branch can have max 8 children using │   ├── and │   └──
+RULE 3: NO third level. Stop at 2 levels total.
+RULE 4: Siblings = same indent. Child = one level deeper with │   
+RULE 5: Use ONLY info from NOTES. No "Principle 1, Principle 2" unless written in NOTES.
+
+CORRECT FORMAT:
+├── Main Theme A
+│   ├── Point 1
+│   ├── Point 2
+│   └── Point 3
+├── Main Theme B  
+│   ├── Point 1
+│   └── Point 2
+└── Main Theme C
+    ├── Point 1
+    └── Point 2
+
+WRONG FORMAT - DO NOT DO THIS:
+├── Theme
+│   └── Point 1
+│       └── Point 2  <-- NO THIRD LEVEL
+
+NOTES:
+{notes_storage[:6000]}
+"""
+            }]
+        )
+
+        tree = response["message"]["content"].strip()
+        
+        # Post-process: kill 3rd level if model ignores rules
+        lines = tree.split('\n')
+        clean_lines = []
+        for line in lines:
+            if line.count('│') <= 1:  # max 1 vertical bar = 2 levels
+                clean_lines.append(line)
+        
+        return jsonify({"mindmap": '\n'.join(clean_lines)})
+
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
 
 
 # =====================================
-# START SERVER
+# RUN SERVER
 # =====================================
-
 if __name__ == "__main__":
-    app.run(
-        host="0.0.0.0",
-        port=5000,
-        debug=False
-    )
+    app.run(host="0.0.0.0", port=5000, debug=False)
