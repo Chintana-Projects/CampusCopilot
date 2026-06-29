@@ -225,34 +225,27 @@ def mindmap():
 
     try:
         response = ollama.chat(
-            model="llama3.2",
+            model="llama3.2:1b",  # faster model
+            options={"num_predict": 400, "temperature": 0},
             messages=[{
                 "role": "user",
                 "content": f"""
-Convert NOTES into an ASCII tree with STRICT rules.
+Extract 3 main themes from NOTES. For each theme, list 3-6 key points max.
 
-RULE 1: Max 3 main branches using ├── and └── 
-RULE 2: Each main branch can have max 8 children using │   ├── and │   └──
-RULE 3: NO third level. Stop at 2 levels total.
-RULE 4: Siblings = same indent. Child = one level deeper with │   
-RULE 5: Use ONLY info from NOTES. No "Principle 1, Principle 2" unless written in NOTES.
+HARD RULES:
+1. EXACTLY 2 levels only. Main theme = level 1. Points = level 2. NO level 3.
+2. Each point must be <8 words. No sentences.
+3. Use ONLY these chars: ├── └── │   
+4. If NOTES mentions "Divide and Conquer", "Be Agile", etc, make them level 2 points, NOT level 3.
 
-CORRECT FORMAT:
-├── Main Theme A
-│   ├── Point 1
-│   ├── Point 2
-│   └── Point 3
-├── Main Theme B  
-│   ├── Point 1
-│   └── Point 2
-└── Main Theme C
-    ├── Point 1
-    └── Point 2
-
-WRONG FORMAT - DO NOT DO THIS:
-├── Theme
-│   └── Point 1
-│       └── Point 2  <-- NO THIRD LEVEL
+FORMAT:
+├── Theme 1
+│   ├── Point One
+│   ├── Point Two
+│   └── Point Three
+└── Theme 2
+    ├── Point One
+    └── Point Two
 
 NOTES:
 {notes_storage[:3000]}
@@ -262,18 +255,17 @@ NOTES:
 
         tree = response["message"]["content"].strip()
         
-        # Post-process: kill 3rd level if model ignores rules
-        lines = tree.split('\n')
-        clean_lines = []
-        for line in lines:
-            if line.count('│') <= 1:  # max 1 vertical bar = 2 levels
-                clean_lines.append(line)
+        # Nuke any 3rd level the model creates anyway
+        lines = []
+        for line in tree.split('\n'):
+            # Count depth by leading chars. Max allowed: "│   └──"
+            if line.count('│') <= 1 and '    │' not in line:
+                lines.append(line)
         
-        return jsonify({"mindmap": '\n'.join(clean_lines)})
+        return jsonify({"mindmap": '\n'.join(lines)})
 
     except Exception as e:
         return jsonify({"error": str(e)}), 500
-
 
 # =====================================
 # RUN SERVER
