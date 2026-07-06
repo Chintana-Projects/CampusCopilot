@@ -78,15 +78,18 @@ Open the browser
 
 <img width="991" height="492" alt="image" src="https://github.com/user-attachments/assets/8f8591ef-a515-4341-9627-26d701f58e08" />
 
----
-
-<img width="937" height="855" alt="image" src="https://github.com/user-attachments/assets/eca77ef0-4d96-4f12-b3e5-4b31f2b8eb34" />
 
 ---
 
 <img width="922" height="482" alt="image" src="https://github.com/user-attachments/assets/a98a1722-7ce5-4ffd-b0fd-f27fe7373db2" />
 
 ---
+
+
+<img width="937" height="855" alt="image" src="https://github.com/user-attachments/assets/eca77ef0-4d96-4f12-b3e5-4b31f2b8eb34" />
+
+---
+
 
 <img width="921" height="492" alt="image" src="https://github.com/user-attachments/assets/c8866be1-31e7-4d80-9439-55bf0a832669" />
 
